@@ -15,45 +15,101 @@ class AnalyticsDashboard extends StatelessWidget {
     required this.customerId,
   });
 
+  String getCoverageLabel(double percent) {
+    if (percent < 25) {
+      return "Verify";
+    } else if (percent < 50) {
+      return "Fair";
+    } else if (percent < 75) {
+      return "Covered";
+    } else {
+      return "Protected";
+    }
+  }
+
+  String getRiskStatus(double percent) {
+    if (percent < 40) {
+      return "HIGH";
+    } else if (percent <= 70) {
+      return "MODERATE";
+    } else {
+      return "LOW";
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-   
+
     final policies = PolicyData.getSamplePolicies();
 
-  
     final totalPolicies = policies.length;
+
     final totalProtection = policies
         .where((p) => p.status != PolicyStatus.expired)
         .fold(0.0, (sum, p) => sum + p.sumInsured);
-    
-    final expiringSoon = policies
-        .where((p) => p.status == PolicyStatus.due)
-        .length;
 
-    // Calculate Chart Percentages
-    // Assuming "percent" in DonutChart is the percentage of policies in that category
-    // but the labels like "Secure" suggest it might be a health score or coverage level.
-    // However, given the prompt "data in the dashboard page is not as per the data in the home page",
-    // I will map these to the categories found in the home page.
-    
-    double getCategoryPercent(PolicyCategory category) {
-      if (policies.isEmpty) return 0;
-      final count = policies.where((p) => p.category == category).length;
-      return (count / totalPolicies) * 100;
-    }
+    final expiringSoon = 0;
 
-    final lifePercent = getCategoryPercent(PolicyCategory.life);
-    final healthPercent = getCategoryPercent(PolicyCategory.health);
-    // Note: Other categories might exist, but we match the UI's 3 donuts
-    // For "Vehicle Insurance", we check if there are any other categories or specifically motor
-    final vehiclePercent = policies
-        .where((p) => p.category == PolicyCategory.others || p.name.toLowerCase().contains('motor'))
-        .length / totalPolicies * 100;
+    const double annualIncome = 2500000;
+
+    final recommendedLifeCover = 15 * annualIncome;
+
+    final existingLifeCover = policies
+        .where((p) =>
+            p.category == PolicyCategory.life &&
+            p.status != PolicyStatus.expired)
+        .fold(0.0, (sum, p) => sum + p.sumInsured);
+
+    final protectionGap =
+        (recommendedLifeCover - existingLifeCover).clamp(0.0, double.infinity);
+
+    final recommendedLifeCoverAmount = 15 * annualIncome;
+
+    final recommendedHealthCover = 0.5 * annualIncome;
+
+    final recommendedVehicleCover = policies
+        .where((p) =>
+            (p.category == PolicyCategory.others ||
+                p.name.toLowerCase().contains('motor')) &&
+            p.status != PolicyStatus.expired)
+        .fold(0.0, (sum, p) => sum + (p.idv ?? 0));
+
+    final existingLifeCoverAmount = policies
+        .where((p) =>
+            p.category == PolicyCategory.life &&
+            p.status != PolicyStatus.expired)
+        .fold(0.0, (sum, p) => sum + p.sumInsured);
+
+    final existingHealthCover = policies
+        .where((p) =>
+            p.category == PolicyCategory.health &&
+            p.status != PolicyStatus.expired)
+        .fold(0.0, (sum, p) => sum + p.sumInsured);
+
+    final existingVehicleCover = policies
+        .where((p) =>
+            (p.category == PolicyCategory.others ||
+                p.name.toLowerCase().contains('motor')) &&
+            p.status != PolicyStatus.expired)
+        .fold(0.0, (sum, p) => sum + p.sumInsured);
+
+    final lifePercent = recommendedLifeCoverAmount > 0
+        ? (existingLifeCoverAmount / recommendedLifeCoverAmount) * 100
+        : 0.0;
+
+    final healthPercent = recommendedHealthCover > 0
+        ? (existingHealthCover / recommendedHealthCover) * 100
+        : 0.0;
+
+    final vehiclePercent = recommendedVehicleCover > 0
+        ? (existingVehicleCover / recommendedVehicleCover) * 100
+        : 0.0;
+
+    final riskStatus = getRiskStatus(lifePercent);
 
     return Scaffold(
       backgroundColor: const Color(0xFFE9EDF3),
 
-      /// SAME APPBAR AS WELCOME PAGE
       appBar: CustomAppBar(
         customerName: customerName,
         customerId: customerId,
@@ -68,7 +124,6 @@ class AnalyticsDashboard extends StatelessWidget {
         },
       ),
 
-      /// ================= BODY =================
       body: LayoutBuilder(
         builder: (context, constraints) {
 
@@ -94,9 +149,8 @@ class AnalyticsDashboard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
 
-                /// HEADER
                 const Text(
-                  "Dashboard",
+                  "Coverage Insights",
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.bold,
@@ -105,7 +159,6 @@ class AnalyticsDashboard extends StatelessWidget {
 
                 const SizedBox(height: 30),
 
-                /// ================= DONUT SECTION =================
                 Container(
                   width: double.infinity,
                   padding: EdgeInsets.symmetric(
@@ -131,20 +184,23 @@ class AnalyticsDashboard extends StatelessWidget {
                     spacing: donutSpacing,
                     runSpacing: 40,
                     children: [
+
                       DonutChart(
                         title: "Life Insurance",
                         percent: lifePercent.toInt(),
-                        label: lifePercent > 50 ? "Secure" : "Low",
+                        label: getCoverageLabel(lifePercent),
                       ),
+
                       DonutChart(
                         title: "Health Insurance",
                         percent: healthPercent.toInt(),
-                        label: healthPercent > 50 ? "Covered" : "Fair",
+                        label: getCoverageLabel(healthPercent),
                       ),
+
                       DonutChart(
                         title: "Vehicle Insurance",
                         percent: vehiclePercent.toInt(),
-                        label: vehiclePercent > 20 ? "Protected" : "Verify",
+                        label: getCoverageLabel(vehiclePercent),
                       ),
                     ],
                   ),
@@ -152,7 +208,6 @@ class AnalyticsDashboard extends StatelessWidget {
 
                 const SizedBox(height: 40),
 
-                /// ================= INFO CARDS (OVERFLOW PROOF) =================
                 LayoutBuilder(
                   builder: (context, constraints) {
 
@@ -181,7 +236,7 @@ class AnalyticsDashboard extends StatelessWidget {
                             color: const Color(0xFF2E49B8),
                             title: "Policies Linked",
                             value: "$totalPolicies",
-                            subtitle: "$expiringSoon expiring soon",
+                            subtitle: "check renewal schedule",
                           ),
                         ),
 
@@ -198,13 +253,13 @@ class AnalyticsDashboard extends StatelessWidget {
 
                         SizedBox(
                           width: cardWidth,
-                          child: const InfoCard(
+                          child: InfoCard(
                             icon: Icons.warning_amber_outlined,
-                            color: Color(0xFF2E49B8),
+                            color: const Color(0xFF2E49B8),
                             title: "Coverage Gap",
-                            value: "₹ 50.0 L",
+                            value: "₹ ${_formatAmount(protectionGap)}",
                             subtitle:
-                                "to reach recommended levels",
+                                "recommended: ${_formatAmount(recommendedLifeCover)}",
                           ),
                         ),
 
@@ -214,8 +269,8 @@ class AnalyticsDashboard extends StatelessWidget {
                             icon: Icons.bar_chart,
                             color: const Color(0xFF2E49B8),
                             title: "Risk Status",
-                            value: expiringSoon > 0 ? "HIGH" : "LOW",
-                            subtitle: "see insights",
+                            value: riskStatus,
+                            subtitle: "based on coverage %",
                           ),
                         ),
                       ],
@@ -231,7 +286,6 @@ class AnalyticsDashboard extends StatelessWidget {
     );
   }
 
-  /// Amount Formatter (consistent with Home page)
   String _formatAmount(double amount) {
     if (amount >= 10000000) {
       return '${(amount / 10000000).toStringAsFixed(1)} Cr';

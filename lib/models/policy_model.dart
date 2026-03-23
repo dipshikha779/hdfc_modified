@@ -8,6 +8,7 @@ class Policy {
   final double annualPremium;
   final double sumInsured;
   final PolicyCategory category;
+  final double? idv;
 
   Policy({
     required this.id,
@@ -18,6 +19,7 @@ class Policy {
     required this.annualPremium,
     required this.sumInsured,
     required this.category,
+    this.idv,
   });
 
   PolicyStatus get status {
